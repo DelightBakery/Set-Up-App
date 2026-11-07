@@ -1,2 +1,76 @@
-# Set-Up-App
-Gear check list and planning 
+# Gear Check
+
+A mobile-first packing checklist for film and lighting gear. Add the gear you need for a shoot, then tick it off as it goes into the car.
+
+It's a static web app (HTML, CSS and JavaScript) with no server and no build step. All data is saved on your device in `localStorage`, and it works offline.
+
+## Features
+
+- **Gear**: your master list of everything you own, with name, category, quantity and optional notes. Search it, filter by category, and add, edit or delete items.
+- **CSV import**: import from a Google Sheets CSV, or paste rows copied from the sheet. The app guesses which column is which, and you can re-match them. **Merge** updates items with the same name and adds new ones. **Replace** clears the list first.
+- **Shoots**: a checklist for each shoot, with a name and date. Upcoming and past shoots are listed separately.
+- **Quick add**: search, category chips and big **+** buttons, with −/+ steppers for quantity. If a search finds nothing, you can create that item right there.
+- **Kits**: saved groups of gear. On a shoot's Add gear screen, tap a kit to add all of it.
+- **Packing checklist**: items are grouped by category. Tap a row to pack one more. Items with a quantity show progress like "2 of 4", and **−** takes one back off. You can hide items that are already packed.
+- **Progress**: an overall count and bar on each shoot, a count per category, and a green "Everything is in the car" banner when you're done.
+- **Backup**: export everything as a `.json` file (on iPhone this opens the share sheet, so you can use Save to Files or AirDrop) and restore from it. You can also export your gear list as CSV.
+- **Extras**: reset a shoot's checkmarks, duplicate a shoot, save a shoot's gear as a kit, and add notes to items. The notes show on the checklist.
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `index.html` | App shell |
+| `styles.css` | Styles (follows the phone's light/dark setting) |
+| `app.js` | All app logic |
+| `manifest.webmanifest`, `icons/` | Home-screen install |
+| `sw.js` | Service worker for offline use |
+| `.nojekyll` | Tells GitHub Pages to serve the files as they are |
+
+## CSV format
+
+Any column order works. You match the columns on import. For example:
+
+```csv
+Item name,Category,Quantity
+C-stand,Grip,4
+"Sandbag, 25lb",Grip,6
+Aputure 600d,Lighting,2
+```
+
+## Publish on GitHub Pages (free)
+
+1. Merge this branch into `main`, or pick this branch in step 3.
+2. On GitHub, open the repository and go to **Settings → Pages**.
+3. Under **Build and deployment**, set **Source** to **Deploy from a branch**. Choose the branch and the **/ (root)** folder, then **Save**.
+4. After a minute or two the page shows your URL, something like `https://<your-username>.github.io/Set-Up-App/`.
+
+> GitHub Pages is free for public repositories. For a private repository it needs a paid plan (Pro, Team or Enterprise). Your gear data is never uploaded, since it stays on your phone, so a public repository only shows the app's code.
+
+**Updating the app:** after you change files, bump `VERSION` in `sw.js` (for example to `gearcheck-v2`). The app fetches fresh files whenever you're online, so updates show up on the next launch or two.
+
+## Install on your iPhone home screen
+
+1. Open your GitHub Pages URL in **Safari**.
+2. Tap the **Share** button (the square with an arrow).
+3. Scroll down and tap **Add to Home Screen**, then **Add**.
+4. Launch **Gear Check** from the home screen. It opens full screen like a normal app and works offline.
+
+### Important: where your data lives
+
+- Data is stored **in the home-screen app**, and that storage is separate from the Safari tab. Add the app to your home screen first, then add your gear and import your CSV there.
+- Deleting the home-screen icon, or clearing Safari website data, erases it. Use **Backup → Export backup** now and then, and keep the file in iCloud Drive or Files.
+- To move to a new phone, export a backup, install the app on the new phone, then use **Backup → Restore from backup**.
+
+## Run locally
+
+```sh
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+## Ideas for later
+
+- Sync between devices (for example through a Google Sheet or a small backend)
+- Packing order or "car position" notes
+- Barcode or QR labels on cases
