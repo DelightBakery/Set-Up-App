@@ -14,7 +14,8 @@ It's a static web app (HTML, CSS and JavaScript) with no server and no build ste
 - **Packing checklist**: items are grouped by category. Tap a row to pack one more. Items with a quantity show progress like "2 of 4", and **−** takes one back off. You can hide items that are already packed.
 - **Progress**: an overall count and bar on each shoot, a count per category, and a green "Everything is in the car" banner when you're done.
 - **Email or share a shoot's list**: tap the envelope at the top of a shoot (or **⋯ → Email or share list**). Pick a format: **Gear list** (items and quantities), **With checkmarks** (packed status), or **Still to pack** (only what's left). You can include item notes, add a recipient, and edit the text, then:
-  - **Open in Mail** opens your email app with the subject and message filled in.
+  - **Open in Gmail**: on iPhone, this copies the list and opens a new email in the Gmail app with the recipient and subject filled in. Tap the message body and choose **Paste**. (Gmail's iPhone app drops line breaks from text handed to it by other apps, but pasted text keeps them.) If the Gmail app isn't installed, Gmail opens on the web instead. On a computer, Gmail opens on the web with everything filled in.
+  - **Open in Mail** opens your default email app with the subject and message filled in.
   - **Copy text** copies it, ready to paste into any email or message.
   - **Share…** opens the iPhone share sheet (Mail, Messages, WhatsApp, Notes and so on).
 

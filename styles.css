@@ -279,3 +279,5 @@ dialog[open] { animation: slideup .22s ease; }
   padding: 14px 16px; border-radius: var(--radius); background: var(--surface-2); color: var(--muted); font-size: 15px;
 }
 .note-box strong { color: var(--text); }
+
+.hint { margin: 8px 4px 10px !important; font-size: 14px; color: var(--muted); }

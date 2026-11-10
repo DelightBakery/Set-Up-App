@@ -431,6 +431,8 @@
   // Email / share a shoot's list
   // ------------------------------------------------------------------
   const SHARE_PREFS_KEY = 'gearcheck.sharePrefs';
+  const IS_IOS = /iPhone|iPad|iPod/.test(navigator.userAgent)
+    || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   function loadSharePrefs() {
     try {
       return { format: 'list', notes: true, to: '', ...JSON.parse(localStorage.getItem(SHARE_PREFS_KEY) || '{}') };
@@ -512,7 +514,9 @@
       <label class="field"><span>Message: you can edit it before sending</span>
         <textarea id="body" class="mono" rows="12"></textarea></label>
       <div class="stack">
-        <button type="button" class="btn primary block" id="mailBtn">Open in Mail</button>
+        <button type="button" class="btn primary block" id="gmailBtn">Open in Gmail</button>
+        ${IS_IOS ? '<p class="hint">Copies the list and opens a new Gmail email. Tap the message body and choose <strong>Paste</strong>; the line breaks stay intact.</p>' : ''}
+        <button type="button" class="btn block" id="mailBtn">Open in Mail</button>
         <div class="btn-row" style="margin-top:10px">
           <button type="button" class="btn" id="copyBtn">Copy text</button>
           ${canShare ? '<button type="button" class="btn" id="shareSys">Share…</button>' : ''}
@@ -536,10 +540,49 @@
       $('#incNotes', d).onchange = ev => { prefs.notes = ev.target.checked; saveSharePrefs(prefs); regen(); };
       to.onchange = () => { prefs.to = to.value.trim(); saveSharePrefs(prefs); };
 
-      $('#mailBtn', d).onclick = () => {
+      const recipientList = () => {
         prefs.to = to.value.trim();
         saveSharePrefs(prefs);
-        const recipients = prefs.to.split(/[\s,;]+/).filter(Boolean).map(a => encodeURIComponent(a).replace(/%40/g, '@')).join(',');
+        return prefs.to.split(/[\s,;]+/).filter(Boolean);
+      };
+
+      // Gmail web compose: keeps line breaks, prefilled with everything.
+      const gmailWebUrl = () => 'https://mail.google.com/mail/?view=cm&fs=1'
+        + `&to=${encodeURIComponent(recipientList().join(','))}`
+        + `&su=${encodeURIComponent(subject())}`
+        + `&body=${encodeURIComponent(body.value)}`;
+
+      $('#gmailBtn', d).onclick = async () => {
+        const list = recipientList();
+        if (!IS_IOS) {
+          window.open(gmailWebUrl(), '_blank', 'noopener');
+          return;
+        }
+        // The Gmail iPhone app drops line breaks from text handed to it by
+        // other apps, but pasting keeps them. So copy the list first, then
+        // open a new Gmail email with just the recipient and subject filled in.
+        const copied = await copyText(body.value, body);
+        toast(copied ? 'List copied: paste it into the Gmail message' : 'Copy the text manually, then paste it into Gmail');
+        const appUrl = `googlegmail:///co?to=${encodeURIComponent(list.join(','))}&subject=${encodeURIComponent(subject())}`;
+        // If the app switch (or iOS's "Open in Gmail?" prompt) takes focus, we left.
+        let left = false;
+        const onLeave = () => { left = true; };
+        const onVis = () => { if (document.visibilityState === 'hidden') left = true; };
+        document.addEventListener('visibilitychange', onVis);
+        window.addEventListener('blur', onLeave);
+        window.addEventListener('pagehide', onLeave);
+        setTimeout(() => { location.href = appUrl; }, copied ? 150 : 600);
+        // Gmail app not installed? Fall back to Gmail on the web.
+        setTimeout(() => {
+          document.removeEventListener('visibilitychange', onVis);
+          window.removeEventListener('blur', onLeave);
+          window.removeEventListener('pagehide', onLeave);
+          if (!left && document.visibilityState === 'visible') window.open(gmailWebUrl(), '_blank');
+        }, 2500);
+      };
+
+      $('#mailBtn', d).onclick = () => {
+        const recipients = recipientList().map(a => encodeURIComponent(a).replace(/%40/g, '@')).join(',');
         const enc = v => encodeURIComponent(v.replace(/\r?\n/g, '\r\n'));
         const url = `mailto:${recipients}?subject=${enc(subject())}&body=${enc(body.value)}`;
         if (url.length > 8000) toast('Long list: if Mail cuts it off, use Copy text instead');
