@@ -54,7 +54,9 @@ Aputure 600d,Lighting,2
 
 > GitHub Pages is free for public repositories. For a private repository it needs a paid plan (Pro, Team or Enterprise). Your gear data is never uploaded, since it stays on your phone, so a public repository only shows the app's code.
 
-**Updating the app:** after you change files, bump `VERSION` in `sw.js` (for example to `gearcheck-v2`). The app fetches fresh files whenever you're online, so updates show up on the next launch or two.
+**Updating the app:** after you change files, bump `VERSION` in `sw.js` (for example to `gearcheck-v5`) and `APP_VERSION` near the top of `app.js`. The app checks for updates each time it opens or comes back into view, and reloads itself into the new version. The version number appears at the bottom of the **Backup** tab, which also has a **Check for updates** button.
+
+> **Upgrading from version 3 or older:** those versions could hold on to old files. To get onto version 4 once, fully close the app (swipe it away in the app switcher) and reopen it, maybe twice. If the Backup tab still doesn't show "version 4", export a backup, delete the home-screen icon, add it again from Safari, and restore the backup.
 
 ## Install on your iPhone home screen
 

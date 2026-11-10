@@ -7,6 +7,7 @@
   // ------------------------------------------------------------------
   // Storage
   // ------------------------------------------------------------------
+  const APP_VERSION = '4'; // keep in step with VERSION in sw.js
   const STORAGE_KEY = 'gearcheck.v1';
   const UNCATEGORIZED = 'Uncategorized';
 
@@ -1191,12 +1192,26 @@
         <button class="btn block" id="expCsv">Export gear as CSV</button>
       </div>
 
+      <div class="section-title">App</div>
+      <button class="btn block" id="updBtn">Check for updates</button>
+
       <div class="section-title">Danger zone</div>
       <button class="btn danger block" id="wipe">Erase all data</button>
 
       <p style="text-align:center;color:var(--muted);font-size:14px;margin-top:24px">
-        ${db.items.length} items · ${db.kits.length} kits · ${db.shoots.length} shoots
+        ${db.items.length} items · ${db.kits.length} kits · ${db.shoots.length} shoots<br>
+        Gear Check version ${APP_VERSION}
       </p>`;
+
+    $('#updBtn').onclick = async () => {
+      if (!window.checkForUpdate) return toast('Updates are checked automatically when online');
+      toast('Checking…');
+      try {
+        toast(await window.checkForUpdate() ? 'Update found: reloading…' : `You're on the latest version (${APP_VERSION})`);
+      } catch {
+        toast("Couldn't check: are you online?");
+      }
+    };
 
     $('#exp').onclick = async () => {
       const stamp = todayISO();
@@ -1237,7 +1252,36 @@
 
   route();
 
+  // ------------------------------------------------------------------
+  // Updates: home-screen apps on iPhone often resume instead of reloading,
+  // so check for a new version on launch and whenever the app comes back
+  // into view, then reload into it automatically.
+  // ------------------------------------------------------------------
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    let swReg = null;
+    let hasController = !!navigator.serviceWorker.controller;
+    let reloading = false;
+    const reloadIntoUpdate = () => {
+      if (reloading) return;
+      // Don't yank a form out from under you; wait until the sheet closes.
+      if (dlg.open) { dlg.addEventListener('close', reloadIntoUpdate, { once: true }); return; }
+      reloading = true;
+      location.reload();
+    };
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // The very first install also fires this; there's nothing to refresh then.
+      if (hasController) reloadIntoUpdate(); else hasController = true;
+    });
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' })
+      .then(reg => { swReg = reg; reg.update().catch(() => {}); })
+      .catch(() => {});
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && swReg) swReg.update().catch(() => {});
+    });
+    window.checkForUpdate = async () => {
+      if (!swReg) return false;
+      await swReg.update();
+      return !!(swReg.installing || swReg.waiting);
+    };
   }
 })();

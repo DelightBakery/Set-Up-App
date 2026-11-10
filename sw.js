@@ -1,5 +1,6 @@
-// Offline cache. Bump VERSION whenever you change any app file.
-const VERSION = 'gearcheck-v3';
+// Offline cache. When you change any app file, bump VERSION here
+// and APP_VERSION at the bottom of app.js.
+const VERSION = 'gearcheck-v4';
 const FILES = [
   './',
   './index.html',
@@ -12,7 +13,12 @@ const FILES = [
 ];
 
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // cache: 'reload' skips the browser's HTTP cache so we never store stale files.
+  e.waitUntil(
+    caches.open(VERSION)
+      .then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener('activate', e => {
@@ -23,12 +29,13 @@ self.addEventListener('activate', e => {
   );
 });
 
-// Network first (so updates show up when online), fall back to cache offline.
+// Network first (always revalidated with the server, so updates show up
+// right away when online); fall back to the cache when offline.
 self.addEventListener('fetch', e => {
   const req = e.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then(res => {
         if (res.ok) {
           const copy = res.clone();
