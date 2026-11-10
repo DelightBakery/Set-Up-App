@@ -13,6 +13,12 @@ It's a static web app (HTML, CSS and JavaScript) with no server and no build ste
 - **Kits**: saved groups of gear. On a shoot's Add gear screen, tap a kit to add all of it.
 - **Packing checklist**: items are grouped by category. Tap a row to pack one more. Items with a quantity show progress like "2 of 4", and **−** takes one back off. You can hide items that are already packed.
 - **Progress**: an overall count and bar on each shoot, a count per category, and a green "Everything is in the car" banner when you're done.
+- **Email or share a shoot's list**: tap the envelope at the top of a shoot (or **⋯ → Email or share list**). Pick a format: **Gear list** (items and quantities), **With checkmarks** (packed status), or **Still to pack** (only what's left). You can include item notes, add a recipient, and edit the text, then:
+  - **Open in Mail** opens your email app with the subject and message filled in.
+  - **Copy text** copies it, ready to paste into any email or message.
+  - **Share…** opens the iPhone share sheet (Mail, Messages, WhatsApp, Notes and so on).
+
+  The text is plain and grouped by category, so it reads well in any email app. The last recipient and format are remembered.
 - **Backup**: export everything as a `.json` file (on iPhone this opens the share sheet, so you can use Save to Files or AirDrop) and restore from it. You can also export your gear list as CSV.
 - **Extras**: reset a shoot's checkmarks, duplicate a shoot, save a shoot's gear as a kit, and add notes to items. The notes show on the checklist.
 

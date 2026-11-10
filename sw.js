@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION whenever you change any app file.
-const VERSION = 'gearcheck-v1';
+const VERSION = 'gearcheck-v2';
 const FILES = [
   './',
   './index.html',

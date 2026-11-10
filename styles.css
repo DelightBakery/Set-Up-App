@@ -181,6 +181,7 @@ main { padding: 12px 16px 24px; max-width: 640px; margin: 0 auto; outline: none;
   border: 1px solid var(--border); background: var(--surface); outline: none;
 }
 .field textarea { min-height: 90px; resize: vertical; }
+.field textarea.mono { font-size: 15px; line-height: 1.45; min-height: 220px; }
 .field-row { display: flex; gap: 10px; }
 .field-row > .field { flex: 1; }
 .check-line { display: flex; align-items: center; gap: 10px; min-height: 44px; }

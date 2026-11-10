@@ -308,10 +308,13 @@
   function renderShoot(s) {
     setChrome({
       title: s.name, back: '#/shoots', tab: 'shoots',
-      actions: `<button class="icon-btn" id="moreBtn" aria-label="More actions">
+      actions: `<button class="icon-btn" id="shareBtn" aria-label="Email or share list">
+        <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/></svg></button>
+        <button class="icon-btn" id="moreBtn" aria-label="More actions">
         <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><circle cx="5" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="19" cy="12" r="2" fill="currentColor"/></svg></button>`,
     });
     $('#moreBtn').onclick = () => shootMenu(s);
+    $('#shareBtn').onclick = () => shareShootSheet(s);
 
     const p = progress(s.items);
     let html = '';
@@ -400,6 +403,7 @@
   function shootMenu(s) {
     menuSheet(s.name, [
       { label: 'Add or change gear', fn: () => go(`#/shoot/${s.id}/add`) },
+      { label: 'Email or share list', fn: () => shareShootSheet(s) },
       { label: 'Edit name & date', fn: () => shootForm(s) },
       { label: 'Reset all checkmarks', fn: () => confirmSheet('Reset checkmarks?', 'Every item on this shoot will be marked as not packed.', 'Reset', () => {
         s.items.forEach(e => { e.packed = 0; });
@@ -420,6 +424,136 @@
         db.shoots = db.shoots.filter(x => x !== s); save(); go('#/shoots');
       }) },
     ]);
+  }
+
+
+  // ------------------------------------------------------------------
+  // Email / share a shoot's list
+  // ------------------------------------------------------------------
+  const SHARE_PREFS_KEY = 'gearcheck.sharePrefs';
+  function loadSharePrefs() {
+    try {
+      return { format: 'list', notes: true, to: '', ...JSON.parse(localStorage.getItem(SHARE_PREFS_KEY) || '{}') };
+    } catch { return { format: 'list', notes: true, to: '' }; }
+  }
+  function saveSharePrefs(p) {
+    try { localStorage.setItem(SHARE_PREFS_KEY, JSON.stringify(p)); } catch { /* ignore */ }
+  }
+
+  /** Plain-text version of a shoot, formatted to read well in any email app.
+   *  format: 'list' (gear + quantities), 'checklist' (with packed status), 'todo' (only what's left to pack) */
+  function shootAsText(s, { format = 'list', notes = true } = {}) {
+    const p = progress(s.items);
+    const rows = s.items.map(e => ({ e, it: itemById(e.itemId) })).filter(r => r.it)
+      .filter(r => format !== 'todo' || r.e.packed < r.e.qty);
+    const pieces = rows.reduce((n, r) => n + (format === 'todo' ? r.e.qty - r.e.packed : r.e.qty), 0);
+
+    const lines = [];
+    lines.push(format === 'todo' ? `Still to pack: ${s.name}` : `Gear list: ${s.name}`);
+    if (s.date) lines.push(fmtDate(s.date));
+    if (format === 'checklist') lines.push(`Packed ${p.packed} of ${p.need}${p.done ? ' (all packed)' : ''}`);
+    lines.push(`${rows.length} item${rows.length === 1 ? '' : 's'}, ${pieces} piece${pieces === 1 ? '' : 's'}`);
+
+    if (!rows.length) {
+      lines.push('', format === 'todo' ? 'Everything is packed.' : 'No gear on this shoot yet.');
+      return lines.join('\n');
+    }
+
+    const groups = new Map();
+    for (const r of rows) {
+      if (!groups.has(r.it.category)) groups.set(r.it.category, []);
+      groups.get(r.it.category).push(r);
+    }
+    for (const cat of [...groups.keys()].sort(catSort)) {
+      const g = groups.get(cat).sort((a, b) => byName(a.it, b.it));
+      lines.push('', cat.toUpperCase());
+      for (const { e, it } of g) {
+        let line;
+        if (format === 'checklist') {
+          const full = e.packed >= e.qty;
+          line = `${full ? '[x]' : '[ ]'} ${it.name}`;
+          if (e.qty > 1) line += ` (${e.packed} of ${e.qty} packed)`;
+        } else {
+          const n = format === 'todo' ? e.qty - e.packed : e.qty;
+          line = `- ${it.name}${n > 1 ? ` x${n}` : ''}`;
+        }
+        lines.push(line);
+        if (notes && it.notes) lines.push(`    Note: ${it.notes.replace(/\s*\n\s*/g, '; ')}`);
+      }
+    }
+    return lines.join('\n');
+  }
+
+  async function copyText(text, fallbackEl) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      if (!fallbackEl) return false;
+      fallbackEl.focus();
+      fallbackEl.select();
+      fallbackEl.setSelectionRange(0, text.length);
+      try { return document.execCommand('copy'); } catch { return false; }
+    }
+  }
+
+  function shareShootSheet(s) {
+    const prefs = loadSharePrefs();
+    const canShare = !!navigator.share;
+    const formats = [['list', 'Gear list'], ['checklist', 'With checkmarks'], ['todo', 'Still to pack']];
+    openSheet(`
+      <h2>Email or share list</h2>
+      <div class="chips" style="padding-top:0" id="fmt">
+        ${formats.map(([v, l]) => `<button type="button" class="chip ${prefs.format === v ? 'on' : ''}" data-fmt="${v}">${l}</button>`).join('')}
+      </div>
+      <label class="check-line"><input type="checkbox" id="incNotes" ${prefs.notes ? 'checked' : ''}> Include item notes</label>
+      <label class="field"><span>Send to (optional)</span>
+        <input id="to" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" placeholder="name@example.com" value="${esc(prefs.to)}"></label>
+      <label class="field"><span>Message: you can edit it before sending</span>
+        <textarea id="body" class="mono" rows="12"></textarea></label>
+      <div class="stack">
+        <button type="button" class="btn primary block" id="mailBtn">Open in Mail</button>
+        <div class="btn-row" style="margin-top:10px">
+          <button type="button" class="btn" id="copyBtn">Copy text</button>
+          ${canShare ? '<button type="button" class="btn" id="shareSys">Share…</button>' : ''}
+        </div>
+        <button type="button" class="btn block" data-close>Close</button>
+      </div>`, d => {
+      const body = $('#body', d);
+      const to = $('#to', d);
+      const subject = () => `${prefs.format === 'todo' ? 'Still to pack' : 'Gear list'}: ${s.name}${s.date ? ` (${fmtDate(s.date)})` : ''}`;
+      const regen = () => { body.value = shootAsText(s, prefs); };
+      regen();
+
+      $('#fmt', d).onclick = ev => {
+        const b = ev.target.closest('[data-fmt]');
+        if (!b) return;
+        prefs.format = b.dataset.fmt;
+        d.querySelectorAll('[data-fmt]').forEach(c => c.classList.toggle('on', c === b));
+        saveSharePrefs(prefs);
+        regen();
+      };
+      $('#incNotes', d).onchange = ev => { prefs.notes = ev.target.checked; saveSharePrefs(prefs); regen(); };
+      to.onchange = () => { prefs.to = to.value.trim(); saveSharePrefs(prefs); };
+
+      $('#mailBtn', d).onclick = () => {
+        prefs.to = to.value.trim();
+        saveSharePrefs(prefs);
+        const recipients = prefs.to.split(/[\s,;]+/).filter(Boolean).map(a => encodeURIComponent(a).replace(/%40/g, '@')).join(',');
+        const enc = v => encodeURIComponent(v.replace(/\r?\n/g, '\r\n'));
+        const url = `mailto:${recipients}?subject=${enc(subject())}&body=${enc(body.value)}`;
+        if (url.length > 8000) toast('Long list: if Mail cuts it off, use Copy text instead');
+        location.href = url;
+      };
+      $('#copyBtn', d).onclick = async () => {
+        toast(await copyText(body.value, body) ? 'Copied: paste it into your email' : 'Select the text and copy it manually');
+      };
+      const sh = $('#shareSys', d);
+      if (sh) sh.onclick = async () => {
+        try { await navigator.share({ title: subject(), text: body.value }); }
+        catch (e) { if (e && e.name !== 'AbortError') toast('Sharing failed: try Copy text'); }
+      };
+    });
   }
 
   // ------------------------------------------------------------------
