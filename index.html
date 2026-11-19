@@ -18,6 +18,48 @@
   <link rel="manifest" href="manifest.webmanifest">
 
   <link rel="stylesheet" href="styles.css">
+  <!-- Safety net: if anything crashes, show what happened plus Reload / Repair
+       buttons instead of a frozen screen. Kept inline so it works even when
+       app.js or styles.css are broken or stale. -->
+  <style>
+    #crash { position: fixed; z-index: 1000; left: 12px; right: 12px; top: calc(12px + env(safe-area-inset-top, 0px));
+      padding: 14px 16px; border-radius: 14px; background: #c92a2a; color: #fff;
+      font: 15px/1.4 -apple-system, BlinkMacSystemFont, sans-serif; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+    #crash .crash-msg { margin: 6px 0 10px; font-size: 13px; opacity: .9; word-break: break-word; }
+    #crash .crash-btns { display: flex; gap: 8px; margin-bottom: 8px; }
+    #crash button { flex: 1; height: 44px; border: 0; border-radius: 10px; font: 600 16px -apple-system, sans-serif; background: #fff; color: #c92a2a; }
+    #crash small { opacity: .85; }
+  </style>
+  <script>
+    (function () {
+      window.gearCheckRepair = function () {
+        var went = false;
+        var done = function () { if (went) return; went = true; location.replace(location.pathname + '?fresh=' + Date.now() + location.hash); };
+        var jobs = [];
+        try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+        try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+        Promise.all(jobs).then(done, done);
+        setTimeout(done, 3000);
+      };
+      function show(msg) {
+        if (document.getElementById('crash')) return;
+        var d = document.createElement('div');
+        d.id = 'crash';
+        d.setAttribute('role', 'alert');
+        d.innerHTML = '<strong>Gear Check hit a problem</strong><div class="crash-msg"></div>' +
+          '<div class="crash-btns"><button type="button" id="crashReload">Reload</button><button type="button" id="crashRepair">Repair app</button></div>' +
+          '<small>Your gear and shoots are safe. Repair only clears the app\u2019s saved files.</small>';
+        d.querySelector('.crash-msg').textContent = msg;
+        (document.body || document.documentElement).appendChild(d);
+        document.getElementById('crashReload').onclick = function () { location.reload(); };
+        document.getElementById('crashRepair').onclick = window.gearCheckRepair;
+      }
+      window.addEventListener('error', function (e) {
+        if (!e || !e.message) return; // ignore failed image/file loads
+        show(e.message + (e.filename ? ' \u2014 ' + e.filename.split('/').pop() + ':' + e.lineno : ''));
+      });
+    })();
+  </script>
 </head>
 <body>
   <header class="topbar">

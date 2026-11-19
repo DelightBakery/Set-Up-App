@@ -7,7 +7,7 @@
   // ------------------------------------------------------------------
   // Storage
   // ------------------------------------------------------------------
-  const APP_VERSION = '5'; // keep in step with VERSION in sw.js
+  const APP_VERSION = '6'; // keep in step with VERSION in sw.js
   const STORAGE_KEY = 'gearcheck.v1';
   const UNCATEGORIZED = 'Uncategorized';
 
@@ -1253,6 +1253,8 @@
 
       <div class="section-title">App</div>
       <button class="btn block" id="updBtn">Check for updates</button>
+      <button class="btn block" id="repairBtn" style="margin-top:10px">Repair app</button>
+      <p class="hint">Repair clears the app's saved files and reloads a fresh copy. Your gear, kits and shoots are kept.</p>
 
       <div class="section-title">Danger zone</div>
       <button class="btn danger block" id="wipe">Erase all data</button>
@@ -1262,6 +1264,7 @@
         Gear Check version ${APP_VERSION}
       </p>`;
 
+    $('#repairBtn').onclick = () => confirmSheet('Repair app?', 'This reloads a fresh copy of the app. Your gear, kits and shoots stay on this device.', 'Repair', () => window.gearCheckRepair(), false);
     $('#updBtn').onclick = async () => {
       if (!window.checkForUpdate) return toast('Updates are checked automatically when online');
       toast('Checking…');
@@ -1324,6 +1327,13 @@
       if (reloading) return;
       // Don't yank a form out from under you; wait until the sheet closes.
       if (dlg.open) { dlg.addEventListener('close', reloadIntoUpdate, { once: true }); return; }
+      // Never reload more than once every 15 s, so a browser that reports the
+      // update more than once can't trap the app in a reload loop.
+      try {
+        const last = +sessionStorage.getItem('gearcheck.swReload') || 0;
+        if (Date.now() - last < 15000) return;
+        sessionStorage.setItem('gearcheck.swReload', String(Date.now()));
+      } catch { /* storage blocked: reload anyway, once */ }
       reloading = true;
       location.reload();
     };
