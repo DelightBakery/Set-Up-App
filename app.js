@@ -7,7 +7,7 @@
   // ------------------------------------------------------------------
   // Storage
   // ------------------------------------------------------------------
-  const APP_VERSION = '6'; // keep in step with VERSION in sw.js
+  const APP_VERSION = '7'; // keep in step with VERSION in sw.js
   const STORAGE_KEY = 'gearcheck.v1';
   const UNCATEGORIZED = 'Uncategorized';
 
