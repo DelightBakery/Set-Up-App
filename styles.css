@@ -281,3 +281,10 @@ dialog[open] { animation: slideup .22s ease; }
 .note-box strong { color: var(--text); }
 
 .hint { margin: 8px 4px 10px !important; font-size: 14px; color: var(--muted); }
+
+/* Date pickers: let two fit side by side without spilling off-screen */
+.field-row > .field { min-width: 0; }
+.field input[type="date"] {
+  min-width: 0; display: block; -webkit-appearance: none; appearance: none; text-align: left;
+}
+.field input[type="date"]::-webkit-date-and-time-value { text-align: left; }

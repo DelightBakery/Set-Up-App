@@ -7,7 +7,7 @@
   // ------------------------------------------------------------------
   // Storage
   // ------------------------------------------------------------------
-  const APP_VERSION = '4'; // keep in step with VERSION in sw.js
+  const APP_VERSION = '5'; // keep in step with VERSION in sw.js
   const STORAGE_KEY = 'gearcheck.v1';
   const UNCATEGORIZED = 'Uncategorized';
 
@@ -55,6 +55,8 @@
       id: String(s.id || uid()),
       name: String(s.name || '').trim() || 'Shoot',
       date: String(s.date || ''),
+      // Optional last day for multi-day shoots; '' means a single day.
+      endDate: s.date && s.endDate && String(s.endDate) > String(s.date) ? String(s.endDate) : '',
       items: entries(s.items),
       created: s.created || Date.now(),
     }));
@@ -107,6 +109,38 @@
     const date = new Date(y, m - 1, d);
     if (isNaN(date)) return iso;
     return date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+  }
+
+  const parseISO = iso => { const [y, m, d] = String(iso).split('-').map(Number); return new Date(y, m - 1, d); };
+  const addDaysISO = (iso, n) => {
+    const d = parseISO(iso);
+    d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  /** Number of shoot days, counting both ends. */
+  function shootDays(s) {
+    if (!s.date || !s.endDate) return 1;
+    return Math.round((parseISO(s.endDate) - parseISO(s.date)) / 86400000) + 1;
+  }
+  const shootLastDay = s => s.endDate || s.date;
+  /** "Thu, Nov 12, 2026" or "Thu, Nov 12 – Sat, Nov 14, 2026 (3 days)" */
+  function fmtShootDates(s, { days = true } = {}) {
+    if (!s.date) return 'No date';
+    if (!s.endDate) return fmtDate(s.date);
+    const a = parseISO(s.date), b = parseISO(s.endDate);
+    if (isNaN(a) || isNaN(b)) return `${s.date} – ${s.endDate}`;
+    const sameYear = a.getFullYear() === b.getFullYear();
+    const start = a.toLocaleDateString(undefined, sameYear
+      ? { weekday: 'short', day: 'numeric', month: 'short' }
+      : { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    return `${start} – ${fmtDate(s.endDate)}${days ? ` (${shootDays(s)} days)` : ''}`;
+  }
+  /** "Day 2 of 3" while a multi-day shoot is under way, else ''. */
+  function shootDayLabel(s) {
+    if (!s.endDate) return '';
+    const today = todayISO();
+    if (today < s.date || today > s.endDate) return '';
+    return `Day ${Math.round((parseISO(today) - parseISO(s.date)) / 86400000) + 1} of ${shootDays(s)}`;
   }
 
   function progress(entries) {
@@ -232,10 +266,10 @@
   function renderShoots() {
     setChrome({ title: 'Shoots', tab: 'shoots' });
     const today = todayISO();
-    const upcoming = db.shoots.filter(s => !s.date || s.date >= today)
+    const upcoming = db.shoots.filter(s => !s.date || shootLastDay(s) >= today)
       .sort((a, b) => (a.date || '9999').localeCompare(b.date || '9999'));
-    const past = db.shoots.filter(s => s.date && s.date < today)
-      .sort((a, b) => b.date.localeCompare(a.date));
+    const past = db.shoots.filter(s => s.date && shootLastDay(s) < today)
+      .sort((a, b) => shootLastDay(b).localeCompare(shootLastDay(a)));
 
     const rowHtml = s => {
       const p = progress(s.items);
@@ -245,7 +279,7 @@
       return `<li><a class="row" href="#/shoot/${s.id}">
         <div class="grow">
           <div class="name">${esc(s.name)}</div>
-          <div class="sub">${esc(fmtDate(s.date))} · ${s.items.length} item${s.items.length === 1 ? '' : 's'}</div>
+          <div class="sub">${esc(fmtShootDates(s))}${shootDayLabel(s) ? ` · <strong>${shootDayLabel(s)}</strong>` : ''} · ${s.items.length} item${s.items.length === 1 ? '' : 's'}</div>
           ${s.items.length ? `<div class="progress sm ${p.done ? 'done' : ''}"><div style="width:${p.pct}%"></div></div>` : ''}
         </div>${status}<span class="chev">›</span></a></li>`;
     };
@@ -272,27 +306,52 @@
       <h2>${isNew ? 'New shoot' : 'Edit shoot'}</h2>
       <form id="f">
         <label class="field"><span>Name</span><input name="name" required autocomplete="off" placeholder="e.g. Acme interview" value="${esc(shoot?.name || '')}"></label>
-        <label class="field"><span>Date</span><input name="date" type="date" value="${esc(shoot?.date || todayISO())}"></label>
+        <label class="check-line"><input type="checkbox" id="multiDay" ${shoot?.endDate ? 'checked' : ''}> Multi-day shoot</label>
+        <div class="field-row">
+          <label class="field"><span id="startLabel">${shoot?.endDate ? 'First day' : 'Date'}</span><input name="date" type="date" required value="${esc(shoot?.date || todayISO())}"></label>
+          <label class="field" id="endField" ${shoot?.endDate ? '' : 'hidden'}><span>Last day</span><input name="endDate" type="date" value="${esc(shoot?.endDate || '')}"></label>
+        </div>
+        <p class="hint" id="daysHint" style="margin-top:-6px !important"></p>
         <div class="btn-row">
           <button type="button" class="btn" data-close>Cancel</button>
           <button class="btn primary">${isNew ? 'Create' : 'Save'}</button>
         </div>
       </form>`, d => {
       const f = $('#f', d);
+      const multi = $('#multiDay', d), endField = $('#endField', d), hint = $('#daysHint', d);
+      const start = f.elements.date, end = f.elements.endDate;
+      const sync = () => {
+        endField.hidden = !multi.checked;
+        $('#startLabel', d).textContent = multi.checked ? 'First day' : 'Date';
+        if (start.value) end.min = start.value;
+        // Keep the range sensible: default to a 2-day shoot, never end before it starts.
+        if (multi.checked && start.value && (!end.value || end.value <= start.value)) end.value = addDaysISO(start.value, 1);
+        const preview = { date: start.value, endDate: multi.checked && end.value > start.value ? end.value : '' };
+        hint.textContent = preview.endDate ? fmtShootDates(preview) : '';
+        hint.hidden = !preview.endDate;
+      };
+      multi.onchange = sync;
+      start.onchange = sync;
+      end.onchange = sync;
+      sync();
+      const datesFromForm = () => ({
+        date: start.value,
+        endDate: multi.checked && start.value && end.value > start.value ? end.value : '',
+      });
       if (isNew) setTimeout(() => f.elements.name.focus(), 50);
       f.onsubmit = e => {
         e.preventDefault();
         const name = f.elements.name.value.trim();
         if (!name) return;
         if (isNew) {
-          const s = { id: uid(), name, date: f.date.value, items: [], created: Date.now() };
+          const s = { id: uid(), name, ...datesFromForm(), items: [], created: Date.now() };
           db.shoots.push(s);
           save();
           closeSheet();
           go(db.items.length ? `#/shoot/${s.id}/add` : `#/shoot/${s.id}`);
         } else {
           shoot.name = name;
-          shoot.date = f.date.value;
+          Object.assign(shoot, datesFromForm());
           save();
           closeSheet();
           refresh();
@@ -326,7 +385,7 @@
 
     html += `<div class="card summary">
       <div class="big">${p.packed} <span style="font-size:20px;color:var(--muted);font-weight:700">of ${p.need} packed</span></div>
-      <div class="meta">${esc(fmtDate(s.date))} · ${s.items.length} line item${s.items.length === 1 ? '' : 's'}${p.need ? ` · ${p.need - p.packed} to go` : ''}</div>
+      <div class="meta">${esc(fmtShootDates(s))}${shootDayLabel(s) ? ` · <strong>${shootDayLabel(s)}</strong>` : ''} · ${s.items.length} line item${s.items.length === 1 ? '' : 's'}${p.need ? ` · ${p.need - p.packed} to go` : ''}</div>
       <div class="progress ${p.done ? 'done' : ''}"><div style="width:${p.pct}%"></div></div>
       ${s.items.length ? `<label class="check-line" style="margin-top:8px"><input type="checkbox" id="hidePacked" ${hidePacked ? 'checked' : ''}> Hide packed items</label>` : ''}
     </div>`;
@@ -411,7 +470,7 @@
         save(); refresh(); toast('Checkmarks reset');
       }) },
       { label: 'Duplicate shoot', fn: () => {
-        const copy = { id: uid(), name: `${s.name} (copy)`, date: todayISO(), items: s.items.map(e => ({ itemId: e.itemId, qty: e.qty, packed: 0 })), created: Date.now() };
+        const copy = { id: uid(), name: `${s.name} (copy)`, date: todayISO(), endDate: s.endDate ? addDaysISO(todayISO(), shootDays(s) - 1) : '', items: s.items.map(e => ({ itemId: e.itemId, qty: e.qty, packed: 0 })), created: Date.now() };
         db.shoots.push(copy); save(); toast('Shoot duplicated'); go(`#/shoot/${copy.id}`);
       } },
       { label: 'Save gear as a kit', fn: () => {
@@ -453,7 +512,7 @@
 
     const lines = [];
     lines.push(format === 'todo' ? `Still to pack: ${s.name}` : `Gear list: ${s.name}`);
-    if (s.date) lines.push(fmtDate(s.date));
+    if (s.date) lines.push(fmtShootDates(s));
     if (format === 'checklist') lines.push(`Packed ${p.packed} of ${p.need}${p.done ? ' (all packed)' : ''}`);
     lines.push(`${rows.length} item${rows.length === 1 ? '' : 's'}, ${pieces} piece${pieces === 1 ? '' : 's'}`);
 
@@ -526,7 +585,7 @@
       </div>`, d => {
       const body = $('#body', d);
       const to = $('#to', d);
-      const subject = () => `${prefs.format === 'todo' ? 'Still to pack' : 'Gear list'}: ${s.name}${s.date ? ` (${fmtDate(s.date)})` : ''}`;
+      const subject = () => `${prefs.format === 'todo' ? 'Still to pack' : 'Gear list'}: ${s.name}${s.date ? ` (${fmtShootDates(s, { days: false })})` : ''}`;
       const regen = () => { body.value = shootAsText(s, prefs); };
       regen();
 
@@ -950,7 +1009,7 @@
         + `<button class="fab" id="add">Edit gear</button>`;
       const ts = $('#toShoot');
       if (ts) ts.onclick = () => menuSheet('Add kit to which shoot?', shootsSorted.map(s => ({
-        label: `${s.name} — ${fmtDate(s.date)}`,
+        label: `${s.name} — ${fmtShootDates(s, { days: false })}`,
         fn: () => {
           for (const ke of k.items) {
             const e = s.items.find(x => x.itemId === ke.itemId);

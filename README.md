@@ -8,7 +8,7 @@ It's a static web app (HTML, CSS and JavaScript) with no server and no build ste
 
 - **Gear**: your master list of everything you own, with name, category, quantity and optional notes. Search it, filter by category, and add, edit or delete items.
 - **CSV import**: import from a Google Sheets CSV, or paste rows copied from the sheet. The app guesses which column is which, and you can re-match them. **Merge** updates items with the same name and adds new ones. **Replace** clears the list first.
-- **Shoots**: a checklist for each shoot, with a name and date. Upcoming and past shoots are listed separately.
+- **Shoots**: a checklist for each shoot, with a name and a date. Tick **Multi-day shoot** to set a first and last day, for example "Fri, Dec 4 – Sun, Dec 6, 2026 (3 days)". While a multi-day shoot is under way it shows "Day 2 of 3", and it stays under Upcoming until its last day has passed.
 - **Quick add**: search, category chips and big **+** buttons, with −/+ steppers for quantity. If a search finds nothing, you can create that item right there.
 - **Kits**: saved groups of gear. On a shoot's Add gear screen, tap a kit to add all of it.
 - **Packing checklist**: items are grouped by category. Tap a row to pack one more. Items with a quantity show progress like "2 of 4", and **−** takes one back off. You can hide items that are already packed.
